@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Link,
   NavLink,
   Route,
   Routes,
   useLocation,
+  useNavigate,
   useParams,
 } from "react-router-dom";
 import {
@@ -12,14 +13,19 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Braces,
   Check,
   Code2,
+  ExternalLink,
   Github,
+  Layers,
   Linkedin,
   Mail,
   Menu,
+  Moon,
   MoveUpRight,
   Sparkles,
+  Sun,
   X,
 } from "lucide-react";
 import { projects, skills } from "./data";
@@ -30,24 +36,73 @@ const EMAIL = "taosifahmed042@gmail.com";
 
 const GMAIL_COMPOSE = `https://mail.google.com/mail/?view=cm&fs=1&to=${EMAIL}`;
 
+function ScrollManager() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const id = hash.replace("#", "");
+      const scrollToHash = () => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+          return true;
+        }
+        return false;
+      };
+
+      if (scrollToHash()) return;
+      const raf = window.requestAnimationFrame(() => {
+        scrollToHash();
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
+
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [pathname, hash]);
+
+  return null;
+}
+
+type Theme = "dark" | "light";
+
 function Header() {
   const [open, setOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>(() => {
+    if (typeof document === "undefined") return "dark";
+    return document.documentElement.getAttribute("data-theme") === "light"
+      ? "light"
+      : "dark";
+  });
   const location = useLocation();
+  const navigate = useNavigate();
   const links = [
     ["Home", "/#home"],
     ["About", "/#about"],
     ["Skills", "/#skills"],
+    ["Profiles", "/#profiles"],
     ["Projects", "/#projects"],
     ["Contact", "/#contact"],
   ];
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      localStorage.setItem("theme", theme);
+    } catch {}
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "light" ? "#f6f4fb" : "#09090d");
+  }, [theme]);
   const jump = (href: string) => {
     setOpen(false);
-    if (href.startsWith("/#") && location.pathname !== "/")
-      window.location.href = href;
-    else if (href.startsWith("/#"))
-      document
-        .querySelector(href.slice(1))
-        ?.scrollIntoView({ behavior: "smooth" });
+    if (href.startsWith("/#") && location.pathname !== "/") {
+      navigate(href);
+      return;
+    }
+    if (href.startsWith("/#")) {
+      const el = document.querySelector(href.slice(1));
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   };
   return (
     <header className="site-header">
@@ -80,6 +135,15 @@ function Header() {
               {label}
             </a>
           ))}
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+          >
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
           <a
             className="nav-cta"
             href={GMAIL_COMPOSE}
@@ -137,20 +201,23 @@ function SectionHeading({
 }
 
 function ProjectCard({ project }: { project: (typeof projects)[number] }) {
+  const badges = project.techStack.flatMap((group) => group.items).slice(0, 5);
+
   return (
     <article className="project-card">
       <Link
         to={`/projects/${project.slug}`}
         className="project-image-wrap"
-        aria-label={`View ${project.name} details`}
+        aria-label={`View ${project.name} case study`}
       >
         <img
           src={project.image}
-          alt={`${project.name} project preview`}
+          alt={`${project.name} homepage screenshot`}
           loading="lazy"
+          decoding="async"
         />
         <span className="project-number">{project.number}</span>
-        <span className="image-arrow">
+        <span className="image-arrow" aria-hidden="true">
           <ArrowUpRight size={19} />
         </span>
       </Link>
@@ -158,13 +225,31 @@ function ProjectCard({ project }: { project: (typeof projects)[number] }) {
         <span className="project-eyebrow">{project.eyebrow}</span>
         <h3>{project.name}</h3>
         <p>{project.description}</p>
-        <div className="tag-list">
-          {project.stack.slice(0, 4).map((t) => (
-            <span key={t}>{t}</span>
+        <div className="tag-list" aria-label={`${project.name} technologies`}>
+          {badges.map((item) => (
+            <span key={item}>{item}</span>
           ))}
         </div>
-        <Link className="text-link" to={`/projects/${project.slug}`}>
-          View project details <ArrowRight size={16} />
+        <div className="project-card-actions">
+          <a
+            className="button button-primary project-action-btn"
+            href={project.liveDemo}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Live Preview <ExternalLink size={15} />
+          </a>
+          <a
+            className="button button-secondary project-action-btn"
+            href={project.repoFrontend}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Github size={15} /> Frontend GitHub
+          </a>
+        </div>
+        <Link className="text-link project-case-link" to={`/projects/${project.slug}`}>
+          View Case Study <ArrowRight size={16} />
         </Link>
       </div>
     </article>
@@ -189,8 +274,8 @@ function Home() {
           <div className="hero-grid">
             <div className="hero-copy">
               <div className="availability">
-                <span className="status-dot" /> OPEN TO INTERNSHIPS & JUNIOR
-                ROLES
+                <span className="status-dot" /> OPEN TO FULL-STACK DEVELOPER
+                OPPORTUNITIES
               </div>
               <p className="hero-intro">
                 Hello, I'm <span>Tausif Ahamed Sabab</span>
@@ -203,8 +288,9 @@ function Home() {
                 <span className="gradient-text">feel right.</span>
               </h1>
               <p className="hero-description">
-                Aspiring Full-Stack Developer turning ideas into clean,
-                responsive and useful web experiences — one component at a time.
+                Full-Stack Web Developer building clean, responsive and
+                functional web applications — from thoughtful user interfaces to
+                reliable backend systems.
               </p>
               <div className="hero-actions">
                 <a className="button button-primary" href="#projects">
@@ -215,7 +301,7 @@ function Home() {
                   href="/resume.pdf"
                   download="Tausif-Ahamed-Sabab-Resume.pdf"
                 >
-                  <ArrowDownToLine size={17} /> Download résumé
+                  <ArrowDownToLine size={17} /> Download resume
                 </a>
               </div>
               <div className="hero-social-row">
@@ -263,7 +349,7 @@ function Home() {
                   <Sparkles size={17} />
                 </span>
                 <div>
-                  <strong>Always learning</strong>
+                  <strong>Always adapting</strong>
                   <small>Growing every day</small>
                 </div>
               </div>
@@ -288,20 +374,34 @@ function Home() {
           </div>
           <div className="about-content">
             <p className="lead-copy">
-              I'm a Bangladesh-based aspiring Full-Stack Web Developer who
-              enjoys turning ideas into interfaces people can actually use.
+              I'm a Bangladesh-based Full-Stack Web Developer who enjoys turning
+              ideas into functional, user-friendly web applications.
             </p>
             <p>
-              My journey started with the fundamentals of the web — HTML, CSS
-              and JavaScript — and grew into React, Next.js and TypeScript.
-              Since then, I've been learning by building projects, solving bugs,
-              exploring APIs and improving one detail at a time.
+              My development journey started with the fundamentals of the web —
+              HTML, CSS and JavaScript — and has grown into modern frontend
+              development with React, Next.js and TypeScript.
             </p>
             <p>
-              I enjoy thoughtful UI, reusable components and the little
-              problem-solving moments that make an application feel complete.
-              Outside code, I like exploring new tech, learning continuously and
-              finding inspiration in good design.
+              I now work across the full development stack, building responsive
+              interfaces, developing backend APIs, integrating databases,
+              implementing authentication and working through deployment
+              workflows.
+            </p>
+            <p>
+              Through projects like SalonBook, StudioSpace and Bazar-Dor, I've
+              gained practical experience connecting frontend applications with
+              backend services and building features that work beyond the UI.
+            </p>
+            <p>
+              I enjoy creating reusable components, designing thoughtful user
+              experiences, solving technical problems and continuously improving
+              the quality of my code.
+            </p>
+            <p>
+              I'm focused on becoming a stronger software engineer by building
+              real-world applications, adapting to new technologies and
+              contributing to meaningful products.
             </p>
             <div className="about-facts">
               <div>
@@ -333,9 +433,8 @@ function Home() {
             accent="trade."
           />
           <p className="section-description">
-            A growing toolkit for building thoughtful, reliable web experiences.
-            Skill levels are self-assessed and reflect my current learning
-            journey.
+            Technologies I use to build responsive interfaces, backend services,
+            and reliable full-stack web applications.
           </p>
           <div className="skills-grid">
             {skills.map((group, idx) => (
@@ -347,19 +446,60 @@ function Home() {
                     <Code2 size={18} />
                   </span>
                 </div>
-                {group.items.map(([name, score]) => (
-                  <div className="skill-item" key={name as string}>
-                    <div className="skill-label">
-                      <span>{name}</span>
-                      <span>{score}%</span>
-                    </div>
-                    <div className="skill-track">
-                      <span style={{ width: `${score}%` }} />
-                    </div>
-                  </div>
-                ))}
+                <div className="skill-badges">
+                  {group.items.map((item) => (
+                    <span className="skill-badge" key={item}>
+                      {item}
+                    </span>
+                  ))}
+                </div>
               </article>
             ))}
+          </div>
+        </section>
+
+        <section
+          className="profiles-section section-shell section-pad"
+          id="profiles"
+        >
+          <SectionHeading
+            kicker="CODING PROFILES"
+            title="Sharpening the"
+            accent="fundamentals."
+          />
+          <p className="section-description">
+            Consistent practice to strengthen problem-solving, logic, and
+            JavaScript fundamentals.
+          </p>
+          <div className="profiles-grid">
+            <article className="profile-card">
+              <div className="profile-card-head">
+                <span className="profile-card-icon" aria-hidden="true">
+                  <Braces size={20} />
+                </span>
+                <div>
+                  <p className="profile-card-platform">Programming Hero CodeLab</p>
+                  <h3>JavaScript Problem Solving</h3>
+                </div>
+              </div>
+              <p className="profile-card-desc">
+                Practicing JavaScript problem-solving to strengthen programming
+                fundamentals, logical thinking, and coding skills.
+              </p>
+              <div className="tag-list profile-card-tags" aria-label="Profile focus areas">
+                <span>JavaScript</span>
+                <span>Problem Solving</span>
+                <span>Logic Building</span>
+              </div>
+              <a
+                className="button button-secondary profile-card-link"
+                href="https://codelab.programming-hero.com/u/tausifahamedsabab"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View Coding Profile <ExternalLink size={16} />
+              </a>
+            </article>
           </div>
         </section>
 
@@ -376,15 +516,25 @@ function Home() {
             <div className="timeline-item">
               <span className="timeline-dot" />
               <div className="timeline-meta">
-                PROFESSIONAL LEARNING · IN PROGRESS
+                PROFESSIONAL LEARNING · PROJECT-BASED DEVELOPMENT
               </div>
               <h3>Full-Stack Web Development</h3>
               <p>
-                Programming Hero course and independent practice covering modern
-                frontend development, APIs, backend fundamentals and deployment
-                workflows.
+                Completed and ongoing project-based learning through the
+                Programming Hero Full-Stack Web Development course and
+                independent practice.
               </p>
-              <span className="timeline-tag">Project-based learning</span>
+              <p>
+                My learning and development experience includes modern frontend
+                development, React and Next.js applications, TypeScript, REST
+                APIs, backend development with Node.js and Express.js, MongoDB,
+                authentication, and deployment workflows.
+              </p>
+              <p>
+                I continue to strengthen these skills by building projects,
+                solving real development problems and exploring better ways to
+                develop reliable web applications.
+              </p>
             </div>
           </div>
         </section>
@@ -402,19 +552,25 @@ function Home() {
                 <span className="eyebrow-dot" /> WHERE I AM TODAY
               </span>
               <h2>
-                Early career.
+                Full-Stack Developer.
                 <br />
-                <em>Serious about the craft.</em>
+                <em>Ready to contribute.</em>
               </h2>
               <p>
-                I'm currently looking for a developer internship or junior
-                opportunity where I can contribute to real products, learn from
-                experienced teammates and keep growing as an engineer.
+                I'm actively looking for a Full-Stack Developer internship or
+                junior-level opportunity where I can contribute to real products,
+                work with experienced developers, solve meaningful problems and
+                continue growing as an engineer.
+              </p>
+              <p>
+                I'm comfortable working across frontend and backend development
+                and eager to contribute to a collaborative development team.
               </p>
               <div className="experience-tags">
-                <span>Internship-ready</span>
-                <span>Portfolio-driven</span>
-                <span>Open to feedback</span>
+                <span>Open to Full-Stack Roles</span>
+                <span>Internship &amp; Junior Opportunities</span>
+                <span>Project-Based Experience</span>
+                <span>Ready to Collaborate</span>
               </div>
             </div>
             <a
@@ -440,8 +596,8 @@ function Home() {
               accent="intention."
             />
             <p className="section-description">
-              A few projects from my journey — each one a chance to learn, solve
-              a problem and build something better.
+              A selection of full-stack projects showcasing product thinking,
+              clean interfaces, and practical backend implementation.
             </p>
           </div>
           <div className="projects-grid">
@@ -474,13 +630,15 @@ function Home() {
                 <span className="eyebrow-dot" /> HAVE A PROJECT IN MIND?
               </span>
               <h2>
-                Let's make
+                Let's build
                 <br />
                 <em>something meaningful.</em>
               </h2>
               <p>
-                Have an internship opportunity, an idea, or just want to talk
-                about web development? My inbox is open.
+                Have a full-stack developer opportunity, an interesting project
+                idea, or a product you'd like to build? I'm open to discussing
+                opportunities, collaborating on projects and connecting with
+                people who enjoy building useful web applications.
               </p>
               <div className="contact-actions">
                 <a
@@ -514,6 +672,12 @@ function Home() {
 function ProjectDetail() {
   const { slug } = useParams();
   const project = projects.find((p) => p.slug === slug);
+  const [activeImage, setActiveImage] = useState(0);
+
+  useEffect(() => {
+    setActiveImage(0);
+  }, [slug]);
+
   if (!project)
     return (
       <main className="not-found section-shell">
@@ -524,14 +688,21 @@ function ProjectDetail() {
         </Link>
       </main>
     );
+
+  const gallery = project.gallery;
+  const selectedImage = gallery[activeImage] ?? gallery[0];
+  const nextProject =
+    projects[(projects.findIndex((p) => p.slug === slug) + 1) % projects.length];
+
   return (
     <>
       <main className="detail-page section-shell">
         <Link to="/#projects" className="back-link">
           <ArrowLeft size={16} /> Back to projects
         </Link>
-        <div className="detail-hero">
-          <div>
+
+        <div className="detail-hero case-hero">
+          <div className="case-hero-copy">
             <span className="eyebrow">
               <span className="eyebrow-dot" /> CASE STUDY / {project.number}
             </span>
@@ -539,47 +710,62 @@ function ProjectDetail() {
               {project.name}
               <span>.</span>
             </h1>
-            <p>{project.description}</p>
+            <p className="case-hero-desc">{project.description}</p>
             <div className="detail-actions">
               <a
                 className="button button-primary"
-                href={project.live}
+                href={project.liveDemo}
                 target="_blank"
                 rel="noreferrer"
               >
-                View project <ArrowUpRight size={16} />
+                Live Frontend Demo <ExternalLink size={16} />
               </a>
               <a
                 className="button button-secondary"
-                href={project.repo}
+                href={project.repoFrontend}
                 target="_blank"
                 rel="noreferrer"
               >
-                <Github size={16} /> Client repository
+                <Github size={16} /> Frontend GitHub
               </a>
+              {project.repoBackend && (
+                <a
+                  className="button button-secondary"
+                  href={project.repoBackend}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Github size={16} /> Backend GitHub
+                </a>
+              )}
             </div>
           </div>
-          <div className="detail-number">{project.number}</div>
-        </div>
-        <div className="detail-cover">
-          <img src={project.image} alt={`${project.name} visual`} />
-          <span>{project.eyebrow}</span>
-        </div>
-        <div className="detail-layout">
-          <article className="detail-main">
-            <span className="eyebrow">01 / OVERVIEW</span>
-            <h2>About the project</h2>
-            <p>{project.fullDescription}</p>
-            <div className="detail-block">
-              <span className="eyebrow">02 / THE CHALLENGE</span>
-              <h2>What I worked through</h2>
-              <p>{project.challenge}</p>
+          <div className="case-hero-media">
+            <div className="detail-cover case-cover">
+              <img
+                src={project.image}
+                alt={`${project.name} homepage screenshot`}
+                loading="eager"
+                decoding="async"
+              />
+              <span>{project.eyebrow}</span>
             </div>
-            <div className="detail-block">
-              <span className="eyebrow">03 / WHAT'S NEXT</span>
-              <h2>Future improvements</h2>
-              <ul className="improvement-list">
-                {project.improvements.map((item) => (
+          </div>
+        </div>
+
+        <div className="detail-layout case-layout">
+          <article className="detail-main case-main">
+            <section className="detail-block case-section">
+              <span className="eyebrow">01 / OVERVIEW</span>
+              <h2>Project overview</h2>
+              <p>{project.overview}</p>
+            </section>
+
+            <section className="detail-block case-section">
+              <span className="eyebrow">02 / OBJECTIVES</span>
+              <h2>Project objectives</h2>
+              <ul className="improvement-list case-list">
+                {project.objectives.map((item) => (
                   <li key={item}>
                     <span>
                       <Check size={15} />
@@ -588,15 +774,148 @@ function ProjectDetail() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
+
+            <section className="detail-block case-section">
+              <span className="eyebrow">03 / KEY FEATURES</span>
+              <h2>Key features</h2>
+              <ul className="improvement-list case-list">
+                {project.keyFeatures.map((item) => (
+                  <li key={item}>
+                    <span>
+                      <Check size={15} />
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="detail-block case-section">
+              <span className="eyebrow">04 / TECHNOLOGY STACK</span>
+              <h2>Built with purpose</h2>
+              <div className="case-stack-groups">
+                {project.techStack.map((group) => (
+                  <div className="case-stack-group" key={group.category}>
+                    <h3>{group.category}</h3>
+                    <div className="stack-list">
+                      {group.items.map((item) => (
+                        <span key={item}>{item}</span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="detail-block case-section">
+              <span className="eyebrow">05 / ARCHITECTURE</span>
+              <h2>Implementation details</h2>
+              <div className="case-architecture">
+                {project.architecture.map((group) => (
+                  <div className="case-arch-card" key={group.title}>
+                    <div className="case-arch-head">
+                      <Layers size={16} />
+                      <h3>{group.title}</h3>
+                    </div>
+                    <ul className="case-arch-list">
+                      {group.items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="detail-block case-section">
+              <span className="eyebrow">06 / CHALLENGES &amp; SOLUTIONS</span>
+              <h2>Technical challenges</h2>
+              <div className="case-challenges">
+                {project.challenges.map((item) => (
+                  <div className="case-challenge" key={item.challenge}>
+                    <div className="case-challenge-block">
+                      <span className="case-challenge-label">Challenge</span>
+                      <p>{item.challenge}</p>
+                    </div>
+                    <div className="case-challenge-block">
+                      <span className="case-challenge-label solution">Solution</span>
+                      <p>{item.solution}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="detail-block case-section">
+              <span className="eyebrow">07 / WHAT'S NEXT</span>
+              <h2>Future improvements</h2>
+              <ul className="improvement-list case-list">
+                {project.futureImprovements.map((item) => (
+                  <li key={item}>
+                    <span>
+                      <Check size={15} />
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="detail-block case-section">
+              <span className="eyebrow">08 / GALLERY</span>
+              <h2>Screenshot gallery</h2>
+              <div className="case-gallery">
+                <figure className="case-gallery-main">
+                  <img
+                    src={selectedImage.src}
+                    alt={selectedImage.alt}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  {selectedImage.caption && (
+                    <figcaption>{selectedImage.caption}</figcaption>
+                  )}
+                </figure>
+                {gallery.length > 1 && (
+                  <div className="case-gallery-thumbs" role="listbox" aria-label={`${project.name} screenshots`}>
+                    {gallery.map((img, idx) => (
+                      <button
+                        key={img.src}
+                        type="button"
+                        className={idx === activeImage ? "case-thumb active" : "case-thumb"}
+                        onClick={() => setActiveImage(idx)}
+                        aria-label={`View ${img.caption ?? `screenshot ${idx + 1}`}`}
+                        aria-pressed={idx === activeImage}
+                      >
+                        <img
+                          src={img.src}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
           </article>
-          <aside className="detail-sidebar">
+
+          <aside className="detail-sidebar case-sidebar">
             <div className="sidebar-panel">
-              <span className="eyebrow">TECH STACK</span>
-              <h3>Built with</h3>
-              <div className="stack-list">
-                {project.stack.map((item) => (
-                  <span key={item}>{item}</span>
+              <span className="eyebrow">TECHNOLOGY</span>
+              <h3>Stack overview</h3>
+              <div className="case-sidebar-stack">
+                {project.techStack.map((group) => (
+                  <div key={group.category} className="case-sidebar-group">
+                    <span className="case-sidebar-label">{group.category}</span>
+                    <div className="stack-list">
+                      {group.items.map((item) => (
+                        <span key={item}>{item}</span>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
@@ -605,37 +924,44 @@ function ProjectDetail() {
               <h3>Explore it</h3>
               <a
                 className="sidebar-link"
-                href={project.live}
+                href={project.liveDemo}
                 target="_blank"
                 rel="noreferrer"
               >
-                Live / project link <MoveUpRight size={16} />
+                Live Frontend Demo <MoveUpRight size={16} />
               </a>
               <a
                 className="sidebar-link"
-                href={project.repo}
+                href={project.repoFrontend}
                 target="_blank"
                 rel="noreferrer"
               >
-                GitHub repository <Github size={16} />
+                Frontend GitHub <Github size={16} />
               </a>
-              <p className="sidebar-note">
-                If a live deployment is not available yet, the project link
-                opens the repository.
-              </p>
+              {project.repoBackend && (
+                <a
+                  className="sidebar-link"
+                  href={project.repoBackend}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Backend GitHub <Github size={16} />
+                </a>
+              )}
             </div>
           </aside>
         </div>
+
         <div className="next-project">
           <div>
             <span className="eyebrow">KEEP EXPLORING</span>
             <h2>More work, more learning.</h2>
           </div>
           <Link
-            to={`/projects/${projects[(projects.findIndex((p) => p.slug === slug) + 1) % projects.length].slug}`}
+            to={`/projects/${nextProject.slug}`}
             className="button button-secondary"
           >
-            Next project <ArrowRight size={16} />
+            Next project: {nextProject.name} <ArrowRight size={16} />
           </Link>
         </div>
       </main>
@@ -670,6 +996,7 @@ export default function App() {
   const location = useLocation();
   return (
     <>
+      <ScrollManager />
       <Header />
       <Routes>
         <Route path="/" element={<Home />} />
